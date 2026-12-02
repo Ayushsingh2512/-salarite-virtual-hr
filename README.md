@@ -2,6 +2,25 @@
 
 This internship assignment prototype demonstrates a Salarite hiring workspace for employers and Virtual HR using fictional startup and MSME recruitment data. The Next.js dashboard uses the project’s FastAPI backend for sign-in, task assignments and history, bookings, and simulated interviews. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the database schema, endpoint contracts, and remaining phases.
 
+## Live demo
+
+[Open the Salarite workspace](https://salarite-virtual-hr-six.vercel.app) · [Render API health](https://salarite-virtual-hr-api-7zbk.onrender.com/api/v1/health)
+
+| Role | Email | Demo password |
+| --- | --- | --- |
+| Employer | `employer@example.com` | `79d7401751aefa3b59fe37da01f1404e` |
+| Virtual HR | `hr@example.com` | `ec119c5f2e9299526741c769643c5261` |
+
+These public accounts are for fictional recruitment data. Render Free can discard the SQLite file on spin-down, restart, or redeploy. Startup recreates the sample accounts and records.
+
+### Live verification
+
+Browser verification on 2 December 2026 covered separate employer and Virtual HR sessions, Secure and HTTP-only session cookies, protected routes and logout. It also covered live task and candidate synchronization, job openings, pipeline transitions, linked interviews, Voice, Video, and Chat simulations, feedback, and a final hiring decision. The pipeline stayed within the page at a 390 px viewport. Both public HTTPS health endpoints returned `{"status":"ok"}`.
+
+After 15 minutes and 50 seconds without test traffic, the first Vercel health request returned HTTP 200 in 1.6 seconds. Both demo accounts still worked and their test records remained visible. This check did not observe an idle spin-down. The Vercel Hobby project has Fluid Compute enabled, and both proxy functions configure a 90-second limit for a 75-second upstream timeout.
+
+The initial Vercel production deployment used the reviewed GitHub commit and was uploaded through the CLI. Both hosting projects are linked to GitHub `main`. Backend and frontend checks passed for the tested revision. [GitHub Actions run](https://github.com/Ayushsingh2512/-salarite-virtual-hr/actions/runs/46839254266)
+
 ## Workflows
 
 - **Employer** — Create a job opening, assign a screening task, follow progress and notes, review interview feedback, and record a hiring decision.
