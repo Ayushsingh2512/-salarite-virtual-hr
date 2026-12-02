@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { messageOf } from "@/lib/api";
 import { initials, roleName, workspacePath } from "@/lib/display";
-import { AccountProvider, useAccount, useDashboard, useLogout, useSession } from "@/lib/queries";
+import { AccountProvider, useAccount, useDashboardSync, useLogout, useSession } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Brand, ErrorNotice, PrototypeLabel, Skeleton, Submit, Time } from "./common";
 import { ThemeSelector } from "./theme";
@@ -105,14 +105,13 @@ function Sidebar({ collapsed, onNavigate, dismiss }: {
 }
 
 function SyncBadge() {
-  const summary = useDashboard(true);
-  const problem = summary.isError || summary.fetchStatus === "paused";
-  const status = problem ? "Sync interrupted" : summary.dataUpdatedAt ? "Synced" : "Connecting";
-  return <div className={cn("sync", problem && "sync-error")}>
-    <span className="sync-dot" aria-hidden="true" /><strong role="status">{status}</strong>
-    {!!summary.dataUpdatedAt && <span className="sync-time">Updated <Time value={new Date(summary.dataUpdatedAt).toISOString()} mode="time" /></span>}
-    {problem && <Button variant="ghost" size="icon" title="Retry sync" aria-label="Retry sync" onClick={() => void summary.refetch()}>
-      <RefreshCw size={15} />
+  const { status, tone, updatedAt, canRetry, refetch } = useDashboardSync();
+  return <div className="sync" data-tone={tone} role="group" aria-label="Dashboard synchronization">
+    <span className="sync-dot" aria-hidden="true" /><strong>{status}</strong>
+    <span className="sr-only" role="status">{tone === "error" || tone === "warning" ? status : ""}</span>
+    {!!updatedAt && <span className="sync-time">Updated <Time value={new Date(updatedAt).toISOString()} mode="time" /></span>}
+    {canRetry && <Button variant="ghost" size="icon" title="Retry sync" aria-label="Retry sync" onClick={() => void refetch()}>
+      <RefreshCw size={15} aria-hidden="true" />
     </Button>}
   </div>;
 }
@@ -152,7 +151,7 @@ function Chrome({ children }: { children: ReactNode }) {
           </div>
           <div className="topbar-meta"><PrototypeLabel compact /><SyncBadge /><ThemeSelector /></div>
         </header>
-        <main id="workspace-content" className="content" tabIndex={-1}>{children}</main>
+        <main key={pathname} id="workspace-content" className="content" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );

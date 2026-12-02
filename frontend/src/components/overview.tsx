@@ -52,7 +52,7 @@ function Metrics({ stats }: { stats: Metric[] }) {
   return <dl className="metrics">{stats.map(({ label, count, icon: Icon, tone }) => (
     <div className="metric" key={label}>
       <span className={"metric-icon metric-" + tone}><Icon size={18} aria-hidden="true" /></span>
-      <dt>{label}</dt><dd>{count.toLocaleString()}</dd>
+      <dt>{label}</dt><dd><span className="metric-value" key={count}>{count.toLocaleString()}</span></dd>
     </div>
   ))}</dl>;
 }

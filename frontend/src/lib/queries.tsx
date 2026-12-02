@@ -1,17 +1,18 @@
 "use client";
 
 import {
-  MutationCache, QueryCache, QueryClient, QueryClientProvider, keepPreviousData,
+  MutationCache, QueryCache, QueryClient, QueryClientProvider, hashKey, keepPreviousData, onlineManager,
   useMutation, useQuery, useQueryClient,
 } from "@tanstack/react-query";
 import { CheckCircle2, X } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { allPages, api, ApiError } from "./api";
 import type { InterviewFilters, TaskFilters, User } from "./contracts";
 
 const sessionKey = ["session"] as const;
 const privateKey = ["private"] as const;
+const dashboardKey = ["dashboard"] as const;
 const channelName = "salarite-auth";
 const interval = 5_000;
 
@@ -185,7 +186,60 @@ export function useScopedQuery<T>(
 }
 
 export function useDashboard(poll = false) {
-  return useScopedQuery(["dashboard"], api.summary, { poll });
+  return useScopedQuery(dashboardKey, api.summary, { poll });
+}
+
+const subscribeOnline = (notify: () => void) => onlineManager.subscribe(notify);
+const isOnline = () => onlineManager.isOnline();
+const isServerOnline = () => true;
+
+export function useDashboardSync() {
+  const client = useQueryClient();
+  const user = useAccount();
+  const summary = useDashboard(true);
+  const queryHash = hashKey([...scope(user), ...dashboardKey]);
+  const online = useSyncExternalStore(subscribeOnline, isOnline, isServerOnline);
+  const [connectionFailures, setConnectionFailures] = useState(0);
+
+  useEffect(() => client.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.query.queryHash !== queryHash) return;
+    if (event.action.type === "success") setConnectionFailures(0);
+    if (event.action.type === "error") {
+      const error = event.action.error;
+      const connectionError = error instanceof ApiError && [0, 502, 503, 504].includes(error.status);
+      setConnectionFailures((count) => connectionError ? count + 1 : 0);
+    }
+  }), [client, queryHash]);
+
+  const errorStatus = summary.error instanceof ApiError ? summary.error.status : undefined;
+  const paused = !online || summary.fetchStatus === "paused";
+  let status: string;
+  let tone: "working" | "good" | "warning" | "error";
+  if (paused) {
+    status = "Disconnected";
+    tone = "error";
+  } else if (summary.isFetching) {
+    status = "Syncing";
+    tone = "working";
+  } else if (errorStatus === 401 || errorStatus === 403) {
+    status = errorStatus === 401 ? "Sign-in required" : "Access restricted";
+    tone = "error";
+  } else if (summary.isError) {
+    status = connectionFailures >= 2 ? "Disconnected" : summary.data ? "Stale" : "Sync unavailable";
+    tone = connectionFailures >= 2 ? "error" : "warning";
+  } else if (summary.data) {
+    status = "Synced";
+    tone = "good";
+  } else {
+    status = "Syncing";
+    tone = "working";
+  }
+
+  return {
+    status, tone, updatedAt: summary.dataUpdatedAt,
+    canRetry: !paused && summary.isError && !summary.isFetching && errorStatus !== 401 && errorStatus !== 403,
+    refetch: summary.refetch,
+  };
 }
 
 export function useTasks(filters: TaskFilters) {

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Building2, Eye, EyeOff, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -30,6 +30,7 @@ export function Login({ demo }: { demo: DemoAccount[] }) {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const [selected, setSelected] = useState<DemoAccount | null>(null);
+  const art = useRef<HTMLDivElement>(null);
   const session = useSession();
   const login = useLogin();
   const { register, handleSubmit, setValue, setFocus, formState: { errors } } = useForm<LoginData>({
@@ -47,9 +48,21 @@ export function Login({ demo }: { demo: DemoAccount[] }) {
     setFocus("password");
   }
 
+  function moveArtwork(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== "mouse" ||
+      !window.matchMedia("(min-width: 768px) and (hover: hover) and (prefers-reduced-motion: no-preference)").matches) return;
+    art.current?.style.setProperty("--art-x", (16 * (event.clientX / window.innerWidth - .5)) + "px");
+    art.current?.style.setProperty("--art-y", (16 * (event.clientY / window.innerHeight - .5)) + "px");
+  }
+
+  function resetArtwork() {
+    art.current?.style.removeProperty("--art-x");
+    art.current?.style.removeProperty("--art-y");
+  }
+
   return (
-    <main className="login-screen">
-      <div className="login-art" aria-hidden="true">
+    <main className="login-screen" onPointerMove={moveArtwork} onPointerLeave={resetArtwork}>
+      <div className="login-art" ref={art} aria-hidden="true">
         <div className="login-art-fold login-art-fold-blue" />
         <div className="login-art-fold login-art-fold-violet" />
         <div className="login-art-fold login-art-fold-lilac" />
