@@ -1,6 +1,6 @@
 # Salarite Virtual HR + ATS
 
-This internship assignment prototype demonstrates a Salarite hiring workspace for employers and Virtual HR using fictional startup and MSME recruitment data. The Next.js dashboard uses the project’s FastAPI backend for sign-in, task assignments and history, bookings, and simulated interviews. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the database schema, endpoint contracts, and remaining phases.
+This internship assignment prototype demonstrates a Salarite hiring workspace for Employers and Virtual HR using fictional startup and MSME recruitment data. The Next.js dashboard uses the project’s FastAPI backend for sign-in, task assignments, candidate progression, bookings, and simulated interviews. Each role has its own dashboard with local greetings, role-specific actions, and Light, Dark, and System themes. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the database schema and endpoint contracts.
 
 ## Live demo
 
@@ -13,25 +13,23 @@ This internship assignment prototype demonstrates a Salarite hiring workspace fo
 
 These public accounts are for fictional recruitment data. Render Free can discard the SQLite file on spin-down, restart, or redeploy. Startup recreates the sample accounts and records.
 
-### Live verification
-
-Browser verification on 2 December 2026 covered separate employer and Virtual HR sessions, Secure and HTTP-only session cookies, protected routes and logout. It also covered live task and candidate synchronization, job openings, pipeline transitions, linked interviews, Voice, Video, and Chat simulations, feedback, and a final hiring decision. The pipeline stayed within the page at a 390 px viewport. Both public HTTPS health endpoints returned `{"status":"ok"}`.
-
-After 15 minutes and 50 seconds without test traffic, the first Vercel health request returned HTTP 200 in 1.6 seconds. Both demo accounts still worked and their test records remained visible. This check did not observe an idle spin-down. The Vercel Hobby project has Fluid Compute enabled, and both proxy functions configure a 90-second limit for a 75-second upstream timeout.
-
-The initial Vercel production deployment used the reviewed GitHub commit and was uploaded through the CLI. Both hosting projects are linked to GitHub `main`. Backend and frontend checks passed for the tested revision. [GitHub Actions run](https://github.com/Ayushsingh2512/-salarite-virtual-hr/actions/runs/46839254266)
+Choose a demo role on the sign-in page to fill its email, then enter the corresponding public demo password. [Final verification, screenshots, and timings](docs/FINAL_VERIFICATION.md) · [GitHub Actions](https://github.com/Ayushsingh2512/-salarite-virtual-hr/actions)
 
 ## Workflows
 
 - **Employer** — Create a job opening, assign a screening task, follow progress and notes, review interview feedback, and record a hiring decision.
 - **Virtual HR** — Work on assigned tasks, manage candidates for authorized employers, book or reschedule interviews, and run simulated Voice, Video, and Chat sessions.
-- **Both roles** — Search applications, filter the six-stage recruitment board, and see updates through five-second polling in active tabs.
+- **Both roles** — Search applications, filter the six-stage recruitment board, and see near-real-time updates through five-second polling in active tabs. The dashboard indicator reflects request progress, the last successful refresh, stale data, and connectivity.
+
+Voice, Video, and Chat are simulations. The app transmits no interview audio, video, or chat messages.
 
 ## Screenshots
 
-![Employer overview with task activity and recruitment counts](docs/screenshots/overview.png)
+![Employer overview with personalized greeting and recruitment metrics](docs/screenshots/final/employer-light.png)
 
-[Recruitment pipeline](docs/screenshots/pipeline.png) · [Candidate detail and interview feedback](docs/screenshots/candidate-detail.png)
+[Light sign-in](docs/screenshots/final/login-light.png) · [Dark sign-in](docs/screenshots/final/login-dark.png) · [Virtual HR overview](docs/screenshots/final/hr-dark.png) · [Recruitment pipeline](docs/screenshots/final/pipeline-dark.png) · [Video simulation](docs/screenshots/final/video-dark.png) · [Mobile Virtual HR overview](docs/screenshots/final/mobile-hr-dark.png)
+
+[Earlier overview capture](docs/screenshots/overview.png) · [Earlier recruitment pipeline capture](docs/screenshots/pipeline.png) · [Candidate detail and interview feedback](docs/screenshots/candidate-detail.png)
 
 ## Stack and architecture
 
@@ -202,7 +200,7 @@ Use one canonical HTTPS production domain, either Vercel’s assigned domain or 
 
 - Render Free idles after 15 minutes without traffic and typically takes about a minute to wake. On Vercel the proxy waits up to 75 seconds within a 90-second function budget. If startup takes longer or the Render loading page appears, open the health endpoint, wait for `{"status":"ok"}`, and retry sign-in. If a write timed out, check whether it succeeded before resubmitting. [Render Free](https://render.com/docs/free) · [Vercel function duration](https://vercel.com/docs/functions/configuring-functions/duration)
 - Render Free uses ephemeral storage. SQLite files, account changes, and recruitment records are lost when the service spins down, restarts, or redeploys. Use fictional demo data. If you need to retain an existing SQLite database, keep a verified backup and provision a paid Render service with a persistent disk before using the hosted app. Vercel Hobby is intended for eligible personal, non-commercial use. [Render Free](https://render.com/docs/free) · [Render persistent disks](https://render.com/docs/disks) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
-- After both deployments, open `/api/v1/health` on the Render origin and on the Vercel production origin. Both should return `{"status":"ok"}`. Then sign in through Vercel as each demo role in separate browser contexts, create and update a task, and sign out. In the browser network tab, check that the app calls Vercel’s `/api/v1` routes and that sign-in sets a Secure, HTTP-only session cookie on the Vercel domain.
+- After deployment, open `/api/v1/health` on the Render origin and on the Vercel production origin. Both should return `{"status":"ok"}`. Sign in through Vercel as each demo role in separate browser contexts, switch themes, open the recruitment pipeline or interview list, and sign out. In the browser network tab, check that the app calls Vercel’s `/api/v1` routes and that sign-in sets a Secure, HTTP-only session cookie on the Vercel domain. Use an isolated local database for the full workflow regression, including creation, updates, and hiring decisions.
 
 ## Known limitations
 
