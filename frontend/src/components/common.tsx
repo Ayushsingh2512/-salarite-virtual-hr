@@ -14,8 +14,13 @@ export function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div className="brand">
       {collapsed ? <span className="brand-monogram" aria-hidden="true">S</span> :
-        <Image className="brand-wordmark" src="/brand/salarite-wordmark.png" alt="Salarite"
-          width={462} height={111} loading="eager" unoptimized />}
+        <span className="brand-wordmark">
+          <Image src="/brand/salarite-wordmark.png" alt="Salarite"
+            width={462} height={111} loading="eager" unoptimized />
+          <svg className="brand-wordmark-ink" viewBox="0 0 462 111" aria-hidden="true">
+            <rect width={462} height={90} fill="currentColor" />
+          </svg>
+        </span>}
     </div>
   );
 }

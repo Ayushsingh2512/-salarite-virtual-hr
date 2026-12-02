@@ -85,7 +85,7 @@ export function Providers({ children }: { children: ReactNode }) {
         {children}
         {toast && (
           <div className="toast" role="status">
-            <CheckCircle2 size={18} className="text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 size={18} aria-hidden="true" />
             <span>{toast}</span>
             <button className="icon-button" type="button" onClick={() => setToast(null)} aria-label="Dismiss notification">
               <X size={16} />

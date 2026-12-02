@@ -31,7 +31,7 @@ function EmployerActions({ task }: { task: Task }) {
     <TaskEditor task={task} />
     <Confirm title="Cancel task?" description="This task will be closed. Its progress and update history will remain visible."
       label="Cancel task" dangerous pending={cancel.isPending} error={cancel.error}
-      trigger={<Button variant="outline" className="text-rose-700"><XCircle size={16} />Cancel task</Button>}
+      trigger={<Button variant="outline" className="button-danger-text"><XCircle size={16} />Cancel task</Button>}
       onConfirm={() => cancel.mutateAsync()} />
   </>;
 }

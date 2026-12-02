@@ -23,7 +23,7 @@ function InterviewActions({ interview }: { interview: Interview }) {
     {interview.status === "scheduled" && <InterviewEditor interview={interview} />}
     <Confirm title="Cancel interview?" description={"The interview with " + interview.candidate_name + " will be marked as cancelled."}
       label="Cancel interview" dangerous pending={cancel.isPending} error={cancel.error} onConfirm={() => cancel.mutateAsync()}
-      trigger={<Button size="small" variant="ghost" className="text-rose-700">Cancel</Button>} />
+      trigger={<Button size="small" variant="ghost" className="button-danger-text">Cancel</Button>} />
     <Button asChild size="small" variant="outline"><Link href={"/hr/interviews/" + interview.id + "/call"}>Open room<ArrowUpRight size={14} /></Link></Button>
   </div>;
 }
