@@ -6,7 +6,7 @@ Use one repository with two deployable applications. FastAPI owns validation, au
 
 SQLite uses a five-second busy timeout and enables foreign keys on every connection. Reads use a consistent snapshot. Writes acquire a SQLite write lock before reading mutable state and commit before FastAPI sends a success response. This keeps tasks and candidate stage changes atomic with their histories and serializes interview conflict checks. The v1-to-v2 migration creates the recruitment tables and adds nullable association and feedback columns with `ALTER TABLE`. It advances `user_version` inside the same transaction. Existing SQLite tables and rows are preserved. [SQLite ALTER TABLE](https://www.sqlite.org/lang_altertable.html)
 
-Store timestamps in UTC and return timezone-aware ISO 8601 timestamps. Mutating requests accept timezone-aware dates. For Render, run one FastAPI instance with `DATABASE_PATH` set to an absolute path on a persistent disk. Render requires a paid service for a persistent disk. Supply `JWT_SECRET`, `AUTH_COOKIE_SECURE=true`, and the deployment origins through Render environment settings. [Render persistent disks](https://render.com/docs/disks)
+Store timestamps in UTC and return timezone-aware ISO 8601 timestamps. Mutating requests accept timezone-aware dates. Vercel runs Next.js and its server-side API proxy, which uses HTTPS to reach one native Python FastAPI instance on Render. Render Free can use a disposable SQLite file and recreate the fictional demo on startup. Keeping data across restarts requires a paid Render service with `DATABASE_PATH` on a persistent disk. Supply `JWT_SECRET`, `AUTH_COOKIE_SECURE=true`, and the exact deployment origins through Render environment settings. [Render Free](https://render.com/docs/free) · [Render persistent disks](https://render.com/docs/disks)
 
 ## Database schema
 
@@ -105,5 +105,5 @@ The prototype bundles the wordmark locally and defines the two brand accents as 
 2. Implement and verify the backend for authentication, memberships, tasks, interview scheduling and simulated sessions, dashboard summaries, and demo data.
 3. Build the business pages and role-scoped layouts. Connect authentication, task management, interview screens, and automatic polling to the API.
 4. Cover the core and applicant tracking browser workflows with Playwright.
-5. Package both services for Docker, verify the local handoff, and configure GitHub Actions. See the [Docker quick start](../README.md#docker-quick-start) and the [Render deployment guide](../README.md#deploy-on-render).
-6. Publish the GitHub repository, deploy to Render, and smoke-test the live app after authorization.
+5. Package both services for optional local Docker use, verify the local handoff, and configure GitHub Actions. See the [Docker quick start](../README.md#docker-quick-start).
+6. Deploy the frontend on Vercel and the native Python backend on Render, then smoke-test the live app after authorization. See the [deployment guide](../README.md#deploy-on-vercel-and-render).

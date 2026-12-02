@@ -20,14 +20,15 @@ Next.js App Router, React, strict TypeScript, Tailwind CSS, shadcn/ui, Lucide Re
 
 ```mermaid
 flowchart LR
-    Browser["Employer or Virtual HR browser"] --> Next["Next.js dashboard and same-origin API proxy"]
-    Next --> FastAPI["FastAPI modular monolith"]
-    FastAPI --> SQLite[("SQLite persisted on a volume or disk")]
+    Browser["Employer or Virtual HR browser"] --> Vercel["Vercel · Next.js frontend"]
+    Vercel --> Proxy["Same-origin API proxy · /api/v1"]
+    Proxy -->|HTTPS| Render["Render · FastAPI backend"]
+    Render --> SQLite[("SQLite on Render")]
 ```
 
 ## Docker quick start
 
-Install Docker with Compose v2 or later. From the repository root, copy `.env.example` to `.env`. Set `JWT_SECRET` to a random secret of at least 32 bytes. For demo access, set `SEED_DEMO=true` and choose separate passwords of 12–128 characters for `DEMO_EMPLOYER_PASSWORD` and `DEMO_HR_PASSWORD`. Keep the default emails or set both demo email variables.
+Docker Compose is optional for local development. Install Docker with Compose v2 or later. From the repository root, copy `.env.example` to `.env`. Set `JWT_SECRET` to a random secret of at least 32 bytes. For demo access, set `SEED_DEMO=true` and choose separate passwords of 12–128 characters for `DEMO_EMPLOYER_PASSWORD` and `DEMO_HR_PASSWORD`. Keep the default emails or set both demo email variables.
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -50,7 +51,7 @@ Use the explicit seed command if automatic seeding is off and the running backen
 
 ## Manual local setup
 
-Use Node.js 22 or later and Python 3.12 or later. Run these commands in two PowerShell terminals from the repository root.
+Use Node.js 22–24 and Python 3.12 or later. Run these commands in two PowerShell terminals from the repository root.
 
 **Backend**
 
@@ -102,9 +103,9 @@ Employers create openings and can link a screening task when assigning it. Both 
 | `BACKEND_URL` | Frontend server | FastAPI base URL used at runtime. |
 | `DEMO_EMPLOYER_EMAIL`, `DEMO_HR_EMAIL` | Both services | Seed account emails and sign-in form defaults. |
 | `DEMO_EMPLOYER_PASSWORD`, `DEMO_HR_PASSWORD` | Backend | Used when creating demo accounts. |
-| `SEED_DEMO` | Backend container | Runs the idempotent seed before starting FastAPI when set to `true`. |
+| `SEED_DEMO` | Backend startup script | Runs the idempotent seed before starting FastAPI when set to `true`. Compose and Render use the script. |
 | `EXPOSE_DEMO_ACCOUNTS` | Frontend server | Optional public password autofill for isolated demos only. Defaults to off and requires supplying the demo passwords to the frontend separately. |
-| `PORT` | Containers | Listening port. Defaults to 8000 for FastAPI and 3000 for Next.js. |
+| `PORT` | Render and containers | Listening port. Render supplies it automatically. Locally it defaults to 8000 for FastAPI and 3000 for Next.js. |
 
 The REST API lives under `/api/v1`. The health route is `GET /api/v1/health`. FastAPI serves the OpenAPI UI at `/docs` and the schema at `/openapi.json` on its own origin. With Compose you can inspect those from the backend container or run FastAPI locally on port 8000. See the [API contracts](docs/IMPLEMENTATION_PLAN.md#api-contracts) and [ATS endpoints](docs/IMPLEMENTATION_PLAN.md#applicant-tracking).
 
@@ -129,15 +130,60 @@ npm.cmd run build
 
 GitHub Actions runs the backend and frontend checks on pushes and pull requests. Browser walkthroughs were run locally. The repository does not include a Playwright CI suite.
 
-## Deploy on Render
+## Deploy on Vercel and Render
 
-1. Create a Docker private service for FastAPI and a Docker web service for Next.js in the same region. Set their root directories to `backend` and `frontend`, respectively. Set Dockerfile Path to `./Dockerfile` and Docker Build Context to `.` for each service.
-2. Attach a persistent disk to one paid FastAPI instance at `/app/data`. Verify the backend runtime user (UID 10001) can write there. Set `DATABASE_PATH=/app/data/salarite.sqlite3` and `PORT=8000`. Back up any existing SQLite database before its first migration.
-3. Set the backend's `JWT_SECRET` and `AUTH_COOKIE_SECURE=true`. Set `FRONTEND_ORIGIN` to the exact public HTTPS frontend origin and `API_ORIGIN` to the internal API origin, including port 8000.
-4. Set the frontend's `BACKEND_URL` to that internal HTTP origin. Set its public health-check path to `/api/v1/health` to check both services.
-5. To initialize a demo, set the demo account emails and passwords on the backend and enable `SEED_DEMO=true` for the first startup. Match any custom demo emails on the frontend. Disable automatic seeding after initialization and share the demo passwords through the assignment handoff.
+Connect both services to the [GitHub repository](https://github.com/Ayushsingh2512/-salarite-virtual-hr) and select `main` for production. Create the Render service to obtain its HTTPS origin, then deploy Vercel with that origin. Once Vercel assigns its production domain, set Render’s `FRONTEND_ORIGIN` to that exact HTTPS origin and redeploy Render before signing in.
 
-Render requires a paid instance for a persistent disk, and a disk-backed service runs on one instance. [Render Docker deployment](https://render.com/docs/docker) · [Render monorepos](https://render.com/docs/monorepo-support) · [Render persistent disks](https://render.com/docs/disks)
+### Render backend
+
+| Setting | Value |
+| --- | --- |
+| Service | Web Service |
+| Root Directory | `backend` |
+| Runtime | Python 3 |
+| Python version | `PYTHON_VERSION=3.14.10`, matching CI |
+| Build Command | `python -m pip install -r requirements.lock` |
+| Start Command | `sh ./docker-entrypoint.sh` |
+| Health Check Path | `/api/v1/health` |
+
+The startup script optionally runs `python -m app.seed` and then executes Uvicorn with `app.main:app --host 0.0.0.0 --port "$PORT"` using the port Render supplies. On startup, FastAPI creates schema v2 for an empty database and retains the existing v1-to-v2 upgrade path. Schema and seed changes stay out of the build command. [Render FastAPI setup](https://render.com/docs/deploy-fastapi) · [Render Python versions](https://render.com/docs/python-version)
+
+| Environment variable | Value |
+| --- | --- |
+| `JWT_SECRET` | Required for authentication. Generate a random secret of at least 32 bytes using the command in the local setup. Keep it stable across deploys. |
+| `AUTH_COOKIE_SECURE` | `true` for the public HTTPS frontend. |
+| `FRONTEND_ORIGIN` | Exact Vercel production origin, such as `https://<project>.vercel.app`, with no path or trailing slash. |
+| `API_ORIGIN` | Exact HTTPS origin assigned by Render, such as `https://<service>.onrender.com`. This also permits direct cookie-authenticated writes from that origin. |
+| `DATABASE_PATH` | `/tmp/salarite.sqlite3` for a disposable Free demo. For durable storage use `/opt/render/project/src/storage/salarite.sqlite3` with a disk mounted at `/opt/render/project/src/storage`. |
+| `SEED_DEMO` | Optional, defaults to `false`. Set to `true` to provision the sample data before Uvicorn starts. |
+| `DEMO_EMPLOYER_PASSWORD`, `DEMO_HR_PASSWORD` | Required when seeding a fresh database. Choose separate passwords of 12–128 characters and share them privately for the demo. |
+| `DEMO_EMPLOYER_EMAIL`, `DEMO_HR_EMAIL` | Optional. Defaults are `employer@example.com` and `hr@example.com`. |
+| `JWT_TTL_MINUTES`, `APP_NAME` | Optional. Defaults are `60` and `Salarite Virtual HR API`. |
+
+Keep seeding enabled on the Free demo so a fresh instance can recreate both accounts and its fictional records. Rerunning the seed against the same SQLite file leaves the existing rows and passwords intact.
+
+### Vercel frontend
+
+| Setting | Value |
+| --- | --- |
+| Framework Preset | Next.js |
+| Root Directory | `frontend` |
+| Node.js version | `24.x`, compatible with the repository's Node.js engine range |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | Framework default |
+| Fluid Compute | Enabled |
+| Automatically expose System Environment Variables | Enabled so the app receives `VERCEL=1` |
+
+Set the **Production** environment variable `BACKEND_URL` to the Render HTTPS origin with no path or trailing slash. If demo emails differ from the defaults, set `DEMO_EMPLOYER_EMAIL` and `DEMO_HR_EMAIL` to match Render. Keep `EXPOSE_DEMO_ACCOUNTS` disabled and store the JWT key and demo passwords only on Render. The dashboard uses relative `/api/v1` URLs and needs no `NEXT_PUBLIC` deployment variable. Vercel builds with its Next.js integration, while local Docker builds retain standalone output. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) · [System environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
+
+Use one canonical HTTPS production domain, either Vercel’s assigned domain or a custom domain added under **Settings → Domains**. Use that URL for the demo. Preview and alternate domains cannot sign in through the production backend because FastAPI checks the exact origin on browser login and authenticated writes. If the production domain changes, update Render's `FRONTEND_ORIGIN` to match. The Next.js proxy forwards `Origin` and the session `Cookie` to Render and relays `Set-Cookie` back to the browser. The session cookie is host-only, HTTP-only, Secure, and SameSite=Lax, scoped to `/api/v1` on the frontend. Browser requests stay same-origin, so the application needs no cross-origin browser cookie or CORS configuration. [Vercel custom domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain)
+
+### Free-tier behavior and smoke test
+
+- Render Free idles after 15 minutes without traffic and typically takes about a minute to wake. On Vercel the proxy waits up to 75 seconds within a 90-second function budget. If startup takes longer or the Render loading page appears, open the health endpoint, wait for `{"status":"ok"}`, and retry sign-in. If a write timed out, check whether it succeeded before resubmitting. [Render Free](https://render.com/docs/free) · [Vercel function duration](https://vercel.com/docs/functions/configuring-functions/duration)
+- Render Free uses ephemeral storage. SQLite files, account changes, and recruitment records are lost when the service spins down, restarts, or redeploys. Use fictional demo data. If you need to retain an existing SQLite database, keep a verified backup and provision a paid Render service with a persistent disk before using the hosted app. Vercel Hobby is intended for eligible personal, non-commercial use. [Render Free](https://render.com/docs/free) · [Render persistent disks](https://render.com/docs/disks) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
+- After both deployments, open `/api/v1/health` on the Render origin and on the Vercel production origin. Both should return `{"status":"ok"}`. Then sign in through Vercel as each demo role in separate browser contexts, create and update a task, and sign out. In the browser network tab, check that the app calls Vercel’s `/api/v1` routes and that sign-in sets a Secure, HTTP-only session cookie on the Vercel domain.
 
 ## Known limitations
 
