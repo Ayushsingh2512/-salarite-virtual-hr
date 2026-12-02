@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Building2, Eye, EyeOff, KeyRound, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, Eye, EyeOff, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -49,15 +49,17 @@ export function Login({ demo }: { demo: DemoAccount[] }) {
 
   return (
     <main className="login-screen">
-      <div className="login-top">
-        <Brand />
-        <div className="login-top-actions"><PrototypeLabel /><ThemeSelector /></div>
+      <div className="login-art" aria-hidden="true">
+        <div className="login-art-fold login-art-fold-blue" />
+        <div className="login-art-fold login-art-fold-violet" />
+        <div className="login-art-fold login-art-fold-lilac" />
       </div>
+      <header className="login-controls"><ThemeSelector /></header>
       <div className="login-layout">
         <section className="login-form-region" aria-labelledby="sign-in-heading">
-          <div className="login-key"><KeyRound size={23} aria-hidden="true" /></div>
-          <h1 id="sign-in-heading">Sign in to Salarite</h1>
-          <p className="login-subtitle">Access the Virtual HR hiring workspace.</p>
+          <Brand />
+          <h1 id="sign-in-heading">Welcome back</h1>
+          <p className="login-subtitle">Sign in to your Virtual HR recruitment workspace.</p>
           <form className="form login-form" noValidate onSubmit={handleSubmit((data) => login.mutate(data))}>
             {login.error && <ErrorNotice error={login.error} />}
             {session.error && !login.error && <ErrorNotice error={session.error} retry={() => void session.refetch()} />}
@@ -77,24 +79,23 @@ export function Login({ demo }: { demo: DemoAccount[] }) {
             </Submit>
           </form>
         </section>
-        <aside className="demo-panel">
-          <div className="demo-heading"><h2>Demo access</h2>
-            <p>{demo.some((account) => account.password) ? "Choose an account to fill in its configured credentials."
-              : "Choose a demo role, then enter the password configured when the workspace was seeded."}</p>
-          </div>
+        {demo.length > 0 && <aside className="demo-panel" aria-labelledby="demo-heading">
+          <h2 id="demo-heading">Demo access</h2>
+          <div className="demo-choices">
           {demo.map((account) => {
             const Icon = account.role === "employer" ? Building2 : UsersRound;
             const active = selected?.role === account.role;
             return <button type="button" className="demo-option" key={account.role} onClick={() => choose(account)}
               aria-pressed={active} disabled={login.isPending}>
               <span className="demo-icon"><Icon size={19} aria-hidden="true" /></span>
-              <span><strong>{roleName[account.role]}</strong><small>{account.email}</small></span>
-              <ArrowRight size={16} aria-hidden="true" />
+              <strong>{roleName[account.role]}</strong>
             </button>;
           })}
-          <p className="demo-feedback" role="status">{selected && (selected.password ? "Demo credentials filled. Select Sign in." : "Demo email filled. Enter the configured password.")}</p>
-        </aside>
+          </div>
+          <p className="demo-feedback" role="status">{selected && (selected.password ? "Demo credentials filled. Select Sign in." : "Demo email filled. Enter the demo password.")}</p>
+        </aside>}
       </div>
+      <footer className="login-footer"><PrototypeLabel /></footer>
     </main>
   );
 }

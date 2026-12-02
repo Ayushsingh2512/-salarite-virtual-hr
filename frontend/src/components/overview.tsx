@@ -5,13 +5,13 @@ import {
   ClockAlert, Gavel, Loader, MessageSquareText, UsersRound, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Dashboard, DecisionCandidate, OverviewCandidate, QueueTask } from "@/lib/contracts";
 import { labels } from "@/lib/display";
 import { useAccount, useDashboard, useTasks } from "@/lib/queries";
 import { ActivityList } from "./activity";
-import { Empty, ErrorNotice, PageHeading, Panel, PriorityBadge, Progress, Skeleton, Status, Time } from "./common";
+import { Empty, ErrorNotice, Panel, PriorityBadge, Progress, Skeleton, Status, Time } from "./common";
 import { InterviewEditor } from "./interviews/editor";
 import { InterviewFeedback } from "./interviews/feedback";
 import { modeIcons } from "./interviews/mode-icons";
@@ -23,6 +23,30 @@ import { Button } from "./ui/button";
 
 type Metric = { label: string; count: number; icon: LucideIcon; tone: string };
 type OverviewProps = { summary: Dashboard | undefined; status: ReactNode };
+
+const welcomeDate = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+function WelcomeBanner({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  const { name } = useAccount();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const localDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+
+  return <header className="welcome-banner">
+    <div className="welcome-copy">
+      <h1>{title}</h1>
+      <time dateTime={localDate} className="welcome-date"><CalendarDays size={15} aria-hidden="true" />{welcomeDate.format(now)}</time>
+      <h2>{greeting}, {name}</h2>
+      <p>{description}</p>
+      <div className="welcome-actions">{children}</div>
+    </div>
+  </header>;
+}
 
 function Metrics({ stats }: { stats: Metric[] }) {
   return <dl className="metrics">{stats.map(({ label, count, icon: Icon, tone }) => (
@@ -71,8 +95,9 @@ function EmployerDashboard({ summary, status }: OverviewProps) {
     { label: "Hiring decisions", count: summary.candidate_counts.interviewing, icon: Gavel, tone: "amber" },
   ] : [];
   return <>
-    <PageHeading title="Hiring overview" description="Manage job openings, track Virtual HR progress, and make final hiring decisions."
-      action={<><OpeningEditor /><TaskEditor overview /></>} />
+    <WelcomeBanner title="Hiring overview" description="Here's what's happening with your recruitment team today.">
+      <OpeningEditor /><TaskEditor overview />
+    </WelcomeBanner>
     {status}
     {summary && <Metrics stats={stats} />}
     <div className="overview-grid">
@@ -143,13 +168,14 @@ function HRDashboard({ summary, status }: OverviewProps) {
     ...(work ? [{ label: "Feedback pending", count: work.pending_feedback, icon: MessageSquareText, tone: "amber" }] : []),
   ] : [];
   return <>
-    <PageHeading title="Your work queue" description="Work through your assignments, screen candidates, and prepare for interviews."
-      action={<><InterviewEditor /><Button asChild variant="outline">
+    <WelcomeBanner title="Your work queue" description="Manage your assigned tasks, connect with candidates and keep hiring moving forward.">
+      <InterviewEditor /><Button asChild variant="outline">
         <Link href={next ? "/hr/tasks/" + next.id : "/hr/tasks"}>
           {next ? (next.status === "pending" ? "Open next task" : "Update task progress") : "View assigned tasks"}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
-      </Button></>} />
+      </Button>
+    </WelcomeBanner>
     {status}
     {summary && <Metrics stats={stats} />}
     {summary && <div className="overview-grid">
@@ -186,5 +212,5 @@ export function Overview() {
     {dashboard.isPending && <Panel><Skeleton label="Loading dashboard statistics" rows={2} /></Panel>}
   </>;
   const DashboardView = user.role === "employer" ? EmployerDashboard : HRDashboard;
-  return <DashboardView summary={dashboard.data} status={status} />;
+  return <div className="overview-page"><DashboardView summary={dashboard.data} status={status} /></div>;
 }
