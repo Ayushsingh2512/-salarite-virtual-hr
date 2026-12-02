@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
+import { backendEndpoint, backendTimeout } from "@/lib/backend-upstream";
 
 export const runtime = "nodejs";
+export const maxDuration = 90;
 
 const reads = [
   /^auth\/me$/,
@@ -38,7 +40,7 @@ async function forward(request: NextRequest, context: RouteContext<"/api/v1/[...
   }
 
   try {
-    const upstream = new URL("/api/v1/" + route, process.env.BACKEND_URL || "http://127.0.0.1:8000");
+    const upstream = backendEndpoint("/api/v1/" + route);
     upstream.search = request.nextUrl.search;
     const headers = new Headers();
     for (const name of ["accept", "content-type", "cookie", "origin"]) {
@@ -52,8 +54,13 @@ async function forward(request: NextRequest, context: RouteContext<"/api/v1/[...
       body: request.method === "GET" ? undefined : await request.text(),
       redirect: "manual",
       cache: "no-store",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
+      signal: AbortSignal.any([request.signal, backendTimeout(12_000)]),
     });
+
+    if (result.status !== 204 && !result.headers.get("content-type")?.startsWith("application/json")) {
+      await result.body?.cancel();
+      return unavailable();
+    }
 
     const outgoing = new Headers(responseHeaders);
     for (const name of ["content-type", "retry-after", "www-authenticate"]) {
@@ -63,11 +70,15 @@ async function forward(request: NextRequest, context: RouteContext<"/api/v1/[...
     for (const cookie of result.headers.getSetCookie()) outgoing.append("Set-Cookie", cookie);
     return new Response(result.body, { status: result.status, headers: outgoing });
   } catch {
-    return Response.json(
-      { detail: "The workspace API is unavailable. Try again shortly." },
-      { status: 503, headers: responseHeaders },
-    );
+    return unavailable();
   }
+}
+
+function unavailable() {
+  return Response.json(
+    { detail: "The workspace API is unavailable. Try again shortly." },
+    { status: 503, headers: responseHeaders },
+  );
 }
 
 export { forward as GET, forward as POST, forward as PATCH };
