@@ -43,6 +43,73 @@ flowchart LR
     Render --> SQLite[("SQLite on Render")]
 ```
 
+## Authentication & Authorization
+
+### Authentication
+
+- FastAPI verifies the email and password at `POST /api/v1/auth/login`. Passwords are stored as Argon2id hashes. Successful login issues an HS256-signed JWT in the host-only `salarite_session` cookie scoped to `/api/v1`. The cookie is HTTP-only and SameSite=Lax. Production sets `AUTH_COOKIE_SECURE=true` to restrict it to HTTPS.
+- The JWT and cookie share a configurable lifetime of 60 minutes by default (`JWT_TTL_MINUTES`). On protected requests, FastAPI verifies the signature, issuer, audience, issue and expiration times, and subject. It then loads the user and their current role from the database. Logout clears the session cookie. [Session dependency](backend/app/auth.py) · [Authentication routes](backend/app/api/auth.py)
+- Login checks the exact `Origin` against `FRONTEND_ORIGIN` and `API_ORIGIN` when the header is present. Login accepts a missing header for clients such as command-line tools. Authenticated writes, including logout, require an allowed origin. The Next.js proxy forwards the origin and cookie to FastAPI. [API proxy](frontend/src/app/api/v1/%5B...path%5D/route.ts)
+- The frontend checks `/api/v1/auth/me` before rendering a workspace. It redirects signed-out users to `/login` and signed-in users who open the other role’s workspace to their own dashboard. FastAPI applies its authorization checks to every protected API request. [Workspace guard](frontend/src/components/workspace.tsx)
+
+### Authorization
+
+Role-based access control (RBAC) determines which actions an Employer or Virtual HR user may perform. Resource-level authorization determines which records that action can access. For example, the Employer role can cancel tasks, and the task lookup limits cancellation to active tasks owned by the signed-in Employer. FastAPI enforces role restrictions through its dependencies and applies resource scopes in queries and service checks. [Role dependencies](backend/app/auth.py) · [Task service](backend/app/tasks.py)
+
+### Role Permission Matrix
+
+✓ means the role may perform the action within the stated scope and lifecycle rules. ✗ means the role lacks permission for that action.
+
+| Permission | Employer | Virtual HR |
+| --- | --- | --- |
+| View job openings and their stage counts | ✓ Own openings | ✓ Openings for employers linked by membership |
+| Create job openings | ✓ Under own account | ✗ |
+| Edit job openings | ✓ Own openings, including closed openings | ✗ |
+| Close job openings | ✓ Own openings. Closure blocks new applications. | ✗ |
+| List eligible task assignees or employers | ✓ Virtual HR users linked to their account | ✓ Employers linked to their account |
+| Create and assign tasks | ✓ Own tasks, assigned to a linked Virtual HR user. An optional opening must be their own. | ✗ |
+| View tasks and task history | ✓ Own tasks and their recorded updates | ✓ Tasks assigned to them and their recorded updates |
+| Edit task details | ✓ Own Pending or In Progress tasks. Can edit title, description, priority, due date, and linked opening. | ✗ |
+| Cancel tasks | ✓ Own Pending or In Progress tasks | ✗ |
+| Start tasks | ✗ | ✓ Assigned tasks in Pending |
+| Update task progress | ✗ | ✓ Assigned Pending or In Progress tasks. Pending stays at 0% until started. |
+| Complete tasks | ✗ | ✓ Assigned tasks in In Progress. Completion sets progress to 100%. |
+| Add task progress notes | ✗ | ✓ Assigned Pending or In Progress tasks, including note-only updates |
+| View candidates and stage history | ✓ Candidates for own openings | ✓ Candidates for employers linked by membership |
+| Add candidates | ✓ Own open job openings | ✓ Open jobs for employers linked by membership |
+| Edit candidate details and recruitment notes | ✓ Own candidate records | ✓ Candidate records for employers linked by membership |
+| Screen and shortlist candidates | ✓ Own candidates, through allowed stage transitions | ✓ Candidates for employers linked by membership, through allowed stage transitions |
+| Change non-final pipeline stages and add stage notes | ✓ Own candidates, through allowed stage transitions | ✓ Candidates for employers linked by membership, through allowed stage transitions |
+| Select candidates | ✓ Own candidates in Interviewing, with a decision note | ✗ |
+| Reject candidates | ✓ Own candidates in any non-final stage, with a decision note | ✗ |
+| Schedule interviews | ✗ | ✓ For employers linked by membership. See booking rules below. |
+| Reschedule interviews or change mode | ✗ | ✓ Interviews they scheduled that are still Scheduled |
+| Cancel interviews | ✗ | ✓ Interviews they scheduled that are Scheduled or In Progress |
+| Conduct simulated Voice, Video, or Chat interviews | ✗ | ✓ Interviews they scheduled. Start a Scheduled interview, run one session at a time, and complete an In Progress interview. |
+| Submit or edit interview feedback | ✗ | ✓ Completed interviews they scheduled |
+| View interviews and feedback | ✓ Interviews for their own employer account | ✓ Interviews they scheduled |
+| View recruitment activity | ✓ Recent task and candidate activity for own resources | ✓ Recent updates on assigned tasks and candidate activity for employers linked by membership |
+| Access the Employer dashboard | ✓ Own scoped summary and Employer metrics | ✗ |
+| Access the Virtual HR dashboard | ✗ | ✓ Own scoped summary and Virtual HR work queue |
+
+Non-final pipeline transitions are Applied → Screening, Screening → Shortlisted or Applied, Shortlisted → Interviewing or Screening, and Interviewing → Shortlisted. Selected and Rejected are terminal stages. Candidate detail edits are separate from stage changes, and email addresses must be unique per opening. Task details can be edited separately from task progress. The API does not expose task reassignment. [Recruitment routes](backend/app/api/recruitment.py) · [Stage rules](backend/app/recruitment.py) · [Task routes](backend/app/api/tasks.py)
+
+Booking and rescheduling require a future start and a slot that does not overlap another active booking for the same scheduler. A linked candidate must belong to the booking’s employer and be Shortlisted or Interviewing. Booking a Shortlisted candidate moves them to Interviewing. A linked task must belong to that employer and be assigned to the scheduler. If the task links to an opening and the booking links to a candidate, both must refer to the same opening. Interview mode controls simulate the session in the frontend. FastAPI enforces who can start, complete, or cancel it. [Interview routes](backend/app/api/interviews.py) · [Interview service](backend/app/interviews.py)
+
+### Resource isolation
+
+- **Employers** access openings, candidates, tasks, and interviews through their own employer ID. Candidate and task history follow the scope of their parent record.
+- **Virtual HR** access openings and candidates through employer membership. Task access uses the assignee’s ID. Interview access uses the scheduler’s ID, including interviews linked to a candidate they can view. Employer membership is also checked when scheduling an interview.
+- The dashboard and activity views use those same scopes. `GET /api/v1/dashboard/summary` supplies the caller’s role-specific overview. List filters narrow the results within the caller’s scope. [Recruitment scopes](backend/app/recruitment.py) · [Dashboard route](backend/app/api/dashboard.py)
+
+### Unauthorized access
+
+| Response | When FastAPI returns it |
+| --- | --- |
+| `401 Unauthorized` | Login credentials are invalid, the session cookie is missing, or the token is invalid, expired, or refers to a user who no longer exists. |
+| `403 Forbidden` | The caller fails a role check, Virtual HR attempts a final hiring decision on a candidate they can access, or the request origin fails validation. |
+| `404 Not Found` | The requested record is missing or outside the caller’s resource scope. The same response conceals whether an inaccessible record exists. Invalid related scopes, such as an assignee outside the Employer’s membership, also produce 404. |
+
 ## Docker quick start
 
 Docker Compose is optional for local development. Install Docker with Compose v2 or later. From the repository root, copy `.env.example` to `.env`. Set `JWT_SECRET` to a random secret of at least 32 bytes. For demo access, set `SEED_DEMO=true` and choose separate passwords of 12–128 characters for `DEMO_EMPLOYER_PASSWORD` and `DEMO_HR_PASSWORD`. Keep the default emails or set both demo email variables.
