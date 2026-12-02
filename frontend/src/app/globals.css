@@ -173,7 +173,6 @@
 .input[aria-invalid="true"] { border-color: var(--theme-danger-text); }
 .input:disabled, .theme-select:disabled {
   cursor: not-allowed;
-  border-color: var(--theme-divider);
   background: var(--secondary);
   color: var(--theme-disabled-text);
 }
