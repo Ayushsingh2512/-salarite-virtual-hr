@@ -11,6 +11,7 @@ import { roleName, workspacePath } from "@/lib/display";
 import type { Role } from "@/lib/contracts";
 import { useLogin, useSession } from "@/lib/queries";
 import { Brand, ErrorNotice, Field, PrototypeLabel, Submit, TextInput } from "./common";
+import { ThemeSelector } from "./theme";
 
 const schema = z.object({
   email: z.email({ error: "Enter a valid email address." }).max(254),
@@ -48,7 +49,10 @@ export function Login({ demo }: { demo: DemoAccount[] }) {
 
   return (
     <main className="login-screen">
-      <div className="login-top"><Brand /><PrototypeLabel /></div>
+      <div className="login-top">
+        <Brand />
+        <div className="login-top-actions"><PrototypeLabel /><ThemeSelector /></div>
+      </div>
       <div className="login-layout">
         <section className="login-form-region" aria-labelledby="sign-in-heading">
           <div className="login-key"><KeyRound size={23} aria-hidden="true" /></div>

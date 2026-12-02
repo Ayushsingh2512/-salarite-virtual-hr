@@ -13,6 +13,7 @@ import { initials, roleName, workspacePath } from "@/lib/display";
 import { AccountProvider, useAccount, useDashboard, useLogout, useSession } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Brand, ErrorNotice, PrototypeLabel, Skeleton, Submit, Time } from "./common";
+import { ThemeSelector } from "./theme";
 import { Button } from "./ui/button";
 import { Modal } from "./ui/dialog";
 
@@ -149,7 +150,7 @@ function Chrome({ children }: { children: ReactNode }) {
               </> : <span aria-current="page">{category?.label ?? "Overview"}</span>}
             </nav>
           </div>
-          <div className="topbar-meta"><PrototypeLabel compact /><SyncBadge /></div>
+          <div className="topbar-meta"><PrototypeLabel compact /><SyncBadge /><ThemeSelector /></div>
         </header>
         <main id="workspace-content" className="content" tabIndex={-1}>{children}</main>
       </div>
