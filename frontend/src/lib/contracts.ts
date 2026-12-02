@@ -1,4 +1,4 @@
-import type { CandidateActivity, StageCounts } from "./recruitment";
+import type { Candidate, CandidateActivity, StageCounts } from "./recruitment";
 
 export const roles = ["employer", "virtual_hr"] as const;
 export const taskStatuses = ["pending", "in_progress", "completed", "cancelled"] as const;
@@ -78,7 +78,12 @@ export interface Interview {
 
 export interface RecentActivity extends TaskUpdate {
   task_title: string;
+  author_name?: string;
 }
+
+export type OverviewCandidate = Pick<Candidate, "id" | "full_name" | "job_title" | "stage" | "updated_at">;
+export type DecisionCandidate = OverviewCandidate & { interview_completed: boolean };
+export type QueueTask = Task & { overdue: boolean };
 
 export interface Dashboard {
   role: Role;
@@ -92,6 +97,18 @@ export interface Dashboard {
   recent_task_activity: RecentActivity[];
   candidate_counts: StageCounts;
   recent_candidate_activity: CandidateActivity[];
+  employer_overview?: {
+    open_openings: number;
+    decision_candidates: DecisionCandidate[];
+    recent_hr_activity: RecentActivity[];
+  } | null;
+  hr_overview?: {
+    overdue_tasks: number;
+    task_queue: QueueTask[];
+    screening_candidates: OverviewCandidate[];
+    pending_feedback: number;
+    feedback_queue: Interview[];
+  } | null;
 }
 
 export interface TaskFilters {

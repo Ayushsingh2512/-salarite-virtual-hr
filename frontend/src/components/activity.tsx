@@ -30,6 +30,7 @@ export function ActivityList({ entries }: { entries: (TaskUpdate | RecentActivit
         <div className="activity-title"><strong>{eventName(entry)}</strong>
           {"task_title" in entry && <Link href={workspacePath(user.role) + "/tasks/" + entry.task_id}>{entry.task_title}</Link>}
         </div>
+        {"author_name" in entry && entry.author_name && <p className="activity-note">{entry.author_name}</p>}
         {entry.note && <p className="activity-note">{entry.note}</p>}
       </div>
       <Time value={entry.created_at} />

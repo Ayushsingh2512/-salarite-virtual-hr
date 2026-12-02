@@ -9,7 +9,7 @@ import { z } from "zod";
 import { api } from "@/lib/api";
 import { modes, type Interview } from "@/lib/contracts";
 import { isLocalDateTime, labels, localInput, recordId, utcFromLocal } from "@/lib/display";
-import { useMembers, useTaskOptions, useWrite } from "@/lib/queries";
+import { useAccount, useMembers, useTaskOptions, useWrite } from "@/lib/queries";
 import type { Candidate } from "@/lib/recruitment";
 import { useCandidateOptions } from "@/lib/recruitment-queries";
 import { ErrorNotice, Field, Submit, TextInput } from "../common";
@@ -34,6 +34,8 @@ type InterviewData = z.infer<ReturnType<typeof interviewSchema>>;
 
 export function InterviewEditor({ interview, candidate }: { interview?: Interview; candidate?: Candidate }) {
   const [open, setOpen] = useState(false);
+  const user = useAccount();
+  if (user.role !== "virtual_hr" || (interview && interview.scheduled_by_id !== user.id)) return null;
   const title = interview ? "Reschedule interview" : "Schedule interview";
   return (
     <Modal title={title} description={interview ? "Update the time, duration, or simulated mode." : "Book a simulated interview for an authorized employer."}

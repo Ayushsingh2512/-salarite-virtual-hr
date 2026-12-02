@@ -28,9 +28,11 @@ const schema = z.object({
   employment_type: z.enum(employmentTypes),
 });
 
-function OpeningEditor({ opening }: { opening?: Opening }) {
+export function OpeningEditor({ opening }: { opening?: Opening }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const user = useAccount();
+  if (user.role !== "employer" || (opening && opening.employer_id !== user.id)) return null;
   const title = opening ? "Edit opening" : "New job opening";
   return <Modal open={open} onOpenChange={setOpen} title={title} description="Set the requirements for this hiring role."
     trigger={<Button variant={opening ? "outline" : "primary"}>{!opening && <Plus size={17} />}{title}</Button>}>

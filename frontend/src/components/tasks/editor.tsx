@@ -29,15 +29,16 @@ function taskSchema(creating: boolean) {
 
 type TaskData = z.infer<ReturnType<typeof taskSchema>>;
 
-export function TaskEditor({ task, openingId }: { task?: Task; openingId?: number }) {
+export function TaskEditor({ task, openingId, overview = false }: { task?: Task; openingId?: number; overview?: boolean }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const user = useAccount();
-  const title = task ? "Edit task" : "New task";
+  if (user.role !== "employer" || (task && task.employer_id !== user.id)) return null;
+  const title = task ? "Edit task" : overview ? "Assign task" : "New task";
   return (
     <Modal open={open} onOpenChange={setOpen} title={title}
       description={task ? "Update the details of this task." : "Describe the work and assign it to Virtual HR."}
-      trigger={<Button variant={task ? "outline" : "primary"}>
+      trigger={<Button variant={task || overview ? "outline" : "primary"}>
         {task ? <Pencil size={16} /> : <Plus size={17} />}{title}
       </Button>}>
       {open && <TaskForm task={task} openingId={openingId} close={() => setOpen(false)} onSaved={(saved) => {

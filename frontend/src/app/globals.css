@@ -454,6 +454,7 @@ textarea.input { resize: vertical; }
 .activity-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
 .activity-title strong { color: #29374f; font-size: 13px; font-weight: 630; }
 .activity-note { margin-top: 3px; color: var(--muted-foreground); font-size: 12px; }
+.queue-overdue, .queue-overdue time { color: #92400e; }
 .activity-item time { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
 
 .form { display: grid; gap: 14px; }
