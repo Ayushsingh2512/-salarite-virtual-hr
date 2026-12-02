@@ -1,0 +1,44 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_PATH: /app/data/salarite.sqlite3
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
+      FRONTEND_ORIGIN: http://localhost:3000
+      API_ORIGIN: http://backend:8000
+      AUTH_COOKIE_SECURE: "false"
+      SEED_DEMO: ${SEED_DEMO:-false}
+      DEMO_EMPLOYER_EMAIL: ${DEMO_EMPLOYER_EMAIL:-employer@example.com}
+      DEMO_HR_EMAIL: ${DEMO_HR_EMAIL:-hr@example.com}
+      DEMO_EMPLOYER_PASSWORD: ${DEMO_EMPLOYER_PASSWORD:-}
+      DEMO_HR_PASSWORD: ${DEMO_HR_PASSWORD:-}
+    volumes:
+      - sqlite_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+      DEMO_EMPLOYER_EMAIL: ${DEMO_EMPLOYER_EMAIL:-employer@example.com}
+      DEMO_HR_EMAIL: ${DEMO_HR_EMAIL:-hr@example.com}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health', { signal: AbortSignal.timeout(3000) }).then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  sqlite_data:

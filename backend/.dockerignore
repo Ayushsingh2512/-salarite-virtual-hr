@@ -1,0 +1,11 @@
+*
+!app/
+!app/**
+!requirements.lock
+!docker-entrypoint.sh
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/*.log
